@@ -1,0 +1,70 @@
+(function(root){
+'use strict';
+const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const defs={steps:['Steps','steps'],active_days:['Workout days','days'],sleep:['Sleep duration','hours'],hrv:['HRV','ms'],resting_hr:['Resting heart rate','bpm'],water:['Water','fl oz'],protein:['Protein','g'],energy:['Energy','/5'],calories:['Calories','kcal'],soreness:['Muscle soreness','/5'],weight:['Body weight','lb'],supplements:['Supplement count','logged'],leaderboard:['Weekly leaderboards','']};
+const num=v=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString(undefined,{maximumFractionDigits:2}):'—';
+const val=(key,v)=>v==null?'No reading':key==='active_days'?(v===1?'Workout recorded':num(v)+' days'):num(v)+' '+(defs[key]?.[1]||'');
+const title=k=>defs[k]?.[0]||'Metric';
+const card=(heading,body,span='span6')=>'<section class="card '+span+'"><div class="card-head"><h2>'+e(heading)+'</h2></div><div class="card-content">'+body+'</div></section>';
+const button=(label,action,id='',extra='')=>'<button type="button" class="outline-btn" data-action="'+e(action)+'" data-id="'+e(id)+'" '+extra+'>'+e(label)+'</button>';
+const empty=t=>'<p class="group-empty">'+e(t)+'</p>';
+const badge=t=>'<span class="group-badge">'+e(t)+'</span>';
+const dateAdd=(d,n)=>{let dt=new Date(d+'T12:00:00Z');dt.setUTCDate(dt.getUTCDate()+n);return dt.toISOString().slice(0,10);};
+const disabled=demo=>demo?' disabled':'';
+function sample(day){
+ return {today:day,status:'approved',alias:'Sample athlete',admin:true,members:3,privacy:[],feed:[{alias:'Alex (sample)',day,metric:'steps',value:7800},{alias:'Sam (sample)',day,metric:'active_days',value:1},{alias:'Alex (sample)',day:dateAdd(day,-1),metric:'active_days',value:1}],leaderboard:[{alias:'Alex (sample)',metric:'steps',value:38500,days:5},{alias:'Sam (sample)',metric:'steps',value:32000,days:4},{alias:'Sam (sample)',metric:'active_days',value:4,days:4}],challenges:[{id:'sample',title:'Movement together',metric:'active_days',target:4,start:dateAdd(day,-3),end:dateAdd(day,3),joined:false,mine:true,participants:[{alias:'Sam (sample)',value:2}]}],personal:[{id:'sample-private',title:'Steady progress',metric:'active_days',target:5,start:day,end:dateAdd(day,6),value:null}],requests:[{id:'sample-request',alias:'Jordan (sample)',email:'sample@example.invalid',status:'pending'}]};
+}
+function feed(data){
+ const by=new Map();
+ for(const x of data.feed||[]){const k=JSON.stringify([x.alias,x.day]);if(!by.has(k))by.set(k,{alias:x.alias,day:x.day,metrics:[]});by.get(k).metrics.push(x);}
+ const posts=[...by.values()].map(x=>'<article class="group-post"><div class="group-person"><span class="group-avatar" aria-hidden="true">'+e(Array.from(x.alias||'?')[0].toUpperCase())+'</span><div><strong>'+e(x.alias)+'</strong><div class="small muted">'+e(x.day)+'</div></div></div><div class="shared-metrics">'+x.metrics.map(m=>'<div class="shared-metric"><span>'+e(title(m.metric))+'</span><b>'+e(val(m.metric,m.value))+'</b></div>').join('')+'</div></article>').join('');
+ const ranks=['steps','active_days'].map(k=>{const rows=(data.leaderboard||[]).filter(r=>r.metric===k);return '<div class="rank-section"><h3>'+e(title(k))+'</h3>'+(rows.length?rows.map((r,i)=>'<div class="group-rank"><span class="rank-number">'+(i+1)+'</span><div><strong>'+e(r.alias)+'</strong><div class="small muted">'+num(r.days)+' recorded days</div></div><b>'+num(r.value)+'</b></div>').join(''):empty('No opted-in readings yet.'))+'</div>';}).join('');
+ return card('Activity feed', '<p class="small muted">Shared readings from the last 7 days. Missing measurements are not shown.</p>'+(posts||empty('No members have shared readings yet.')),'span7')+card('Weekly leaderboard','<p class="small muted">Optional · recorded totals, not estimates. Members with incomplete weeks may have fewer recorded days.</p>'+ranks,'span5');
+}
+function privacy(d,demo){
+ const choices=defsKeys().filter(k=>k!=='leaderboard').map(k=>'<label class="share-choice"><span><strong>'+e(title(k))+'</strong><small>'+e(k==='supplements'?'Number logged only; names stay private':k==='active_days'?'A day with a workout, not workout details':k==='sleep'?'Total duration only; no sleep stages':k==='hrv'?'Your selected primary source only':'Daily value')+'</small></span><input type="checkbox" name="metric" value="'+e(k)+'" '+((d.privacy||[]).includes(k)?'checked':'')+disabled(demo)+'></label>').join('');
+ const leader='<label class="share-choice"><span><strong>Weekly leaderboard</strong><small>Only shared steps and workout days</small></span><input type="checkbox" name="metric" value="leaderboard" '+((d.privacy||[]).includes('leaderboard')?'checked':'')+disabled(demo)+'></label>';
+ return card('Choose what the group can see','<div class="group-info">Only approved group members can see the options you turn on. New consent begins today. Turning a choice off hides that metric on their next refresh. Someone who has already viewed a reading could have saved it.</div><form id="group-privacy-form" class="group-form"><div class="share-choices">'+choices+leader+'</div><button class="primary"'+disabled(demo)+'>Save sharing choices</button></form>','span8')+
+ card('Always private','<ul class="group-list"><li>Raw health samples and GPS routes</li><li>Exact workout times and exercise details</li><li>Passwords, keys and account email</li><li>Supplement names and sleep stages</li></ul><p class="small muted">Your group alias is visible when you share a reading or take part in a challenge. Only the administrator sees your email for membership review.</p><form id="group-alias-form" class="group-form"><label>Group display name<input id="group-alias" maxlength="40" required value="'+e(d.alias)+'"'+disabled(demo)+'></label><button class="outline-btn"'+disabled(demo)+'>Save display name</button></form>'+(!d.admin?button('Leave group','group-leave','',disabled(demo)):'<p class="small muted">You are the administrator. All your sharing choices still start off.</p>'),'span4');
+}
+function defsKeys(){return Object.keys(defs);}
+function progress(v,target){
+ const ok=typeof v==='number'&&Number.isFinite(v);
+ const pct=ok?Math.round(Math.max(0,Math.min(100,v/target*100))):null;
+ return '<div class="group-progress"><div class="row"><span>'+e(ok?num(v)+' / '+num(target):'No recorded progress')+'</span><strong>'+e(ok?pct+'%':'—')+'</strong></div>'+(ok?'<div class="mini-bar"><span style="width:'+pct+'%"></span></div>':'')+'</div>';
+}
+function challengeCard(ch,group,d,demo){
+ const end=ch.end<d.today, scheduled=ch.start>d.today;
+ const tags=badge(end?'Ended':scheduled?'Upcoming':'Active')+badge(title(ch.metric));
+ const participants=group?'<div class="group-participants">'+(ch.participants?.length?ch.participants.map(p=>'<div class="participant"><strong>'+e(p.alias)+'</strong>'+progress(p.value,ch.target)+'</div>').join(''):empty('No participating members with this sharing choice yet.'))+'</div>':progress(ch.value,ch.target);
+ let controls=group?(ch.joined?button('Leave challenge','group-challenge-leave',ch.id,disabled(demo)):end?'':button('Join challenge','group-challenge-join',ch.id,disabled(demo)||(!(d.privacy||[]).includes(ch.metric)?'disabled':''))):'';
+ if(group&&!ch.joined&&!end&&!(d.privacy||[]).includes(ch.metric))controls+='<p class="small muted">Enable '+e(title(ch.metric))+' in Privacy before joining.</p>';
+ if(!group||ch.mine)controls+=button('Archive','group-challenge-archive',ch.id,disabled(demo));
+ return '<article class="group-challenge"><div class="group-tags">'+tags+'</div><h3>'+e(ch.title)+'</h3><p class="small muted">'+e(ch.start)+' – '+e(ch.end)+' · Target '+num(ch.target)+' '+e(defs[ch.metric]?.[1])+'</p>'+participants+'<div class="group-buttons">'+controls+'</div></article>';
+}
+function challenges(d,demo){
+ const privateCards=(d.personal||[]).map(ch=>challengeCard(ch,false,d,demo)).join('');
+ const groupCards=(d.challenges||[]).map(ch=>challengeCard(ch,true,d,demo)).join('');
+ const form='<form id="group-challenge-form" class="group-form settings-grid"><label class="full">Name<input name="title" maxlength="80" required placeholder="e.g. Consistent movement"'+disabled(demo)+'></label><label>Visibility<select name="scope"'+disabled(demo)+'><option value="personal">Only me</option>'+(d.admin?'<option value="group">Approved group</option>':'')+'</select></label><label>Goal<select name="metric"'+disabled(demo)+'><option value="active_days">Workout days</option><option value="steps">Steps</option></select></label><label>Start<input name="start" type="date" required min="'+e(d.today)+'" value="'+e(d.today)+'"'+disabled(demo)+'></label><label>End<input name="end" type="date" required min="'+e(d.today)+'" value="'+e(dateAdd(d.today,6))+'"'+disabled(demo)+'></label><label class="full">Total target<input name="target" type="number" min="1" max="2000000" step="1" required placeholder="e.g. 3 workout days"'+disabled(demo)+'></label><button class="primary full"'+disabled(demo)+'>Create challenge</button></form>';
+ return card('My private challenges',privateCards||empty('Create a personal goal to follow your own progress.'),'span6')+(d.status==='approved'?card('Group challenges','<p class="small muted">Joining is optional. Your alias and progress are visible to approved members only while the matching metric is shared.</p>'+(groupCards||empty('No group challenges yet.')),'span6'):'')+card('Create a challenge',form,'span12');
+}
+function manage(d,demo){
+ const rows=(d.requests||[]).map(x=>'<div class="group-member"><div><strong>'+e(x.alias)+'</strong><div class="small muted group-email">'+e(x.email)+'</div>'+badge(x.status==='pending'?'Pending':'Approved')+'</div><div class="group-buttons">'+(x.status==='pending'?button('Approve','group-approve',x.id,disabled(demo))+button('Decline','group-deny',x.id,disabled(demo)):button('Remove access','group-deny',x.id,disabled(demo)))+'</div></div>').join('');
+ return card('Member approvals','<p class="small muted">Approve only people you recognize. Removing access hides their shared readings and clears group consent, not their private dashboard.</p>'+(rows||empty('No pending requests or other approved members.')),'span8')+card('Invite a new account','<p>First invite their email in Supabase Authentication. After signing in, the person opens Group and requests access. Then approve them here.</p>'+(demo?'': '<a class="outline-btn group-link" href="https://supabase.com/dashboard/project/dywgdwqozuuwerlghtht/auth/users" target="_blank" rel="noreferrer">Open account invitations ↗</a>'),'span4');
+}
+function overview(d,demo){
+ const label=d.status==='pending'?'Approval pending':d.status==='denied'?'Access not approved':d.status==='left'?'Group access ended':'Not a group member';
+ return card('Join the approved group','<div class="group-info">'+e(label)+'. Your personal dashboard still works, and no private readings are shared.</div><p>Request access using a display name. The administrator will see your display name and account email to review the request.</p><form id="group-alias-form" class="group-form"><label>Group display name<input id="group-alias" maxlength="40" required placeholder="Choose a name" value="'+e(d.alias||'')+'"'+disabled(demo)+'></label><button class="primary"'+disabled(demo)+'>'+(d.status==='pending'?'Update request':'Request group access')+'</button></form>','span12');
+}
+function render(d,tab='activity',demo=false,err=''){
+ if(err)return '<div class="grid">'+card('Group unavailable','<p>'+e(err)+'</p>'+button('Retry','group-refresh'),'span12')+'</div>';
+ if(!d)return '<div class="grid">'+card('Group','<p role="status">Checking your group access…</p>','span12')+'</div>';
+ const approved=d.status==='approved',tabs=approved?[['activity','Activity'],['privacy','Privacy'],['challenges','Challenges'],...(d.admin?[['admin','Manage']]:[])]:[['activity','Membership'],['challenges','My goals']];
+ if(!tabs.some(x=>x[0]===tab))tab='activity';
+ const top='<div class="group-header"><div><span class="group-kicker">'+(approved?'APPROVED GROUP':'PRIVATE MEMBERSHIP')+'</span><div class="group-heading">'+e(approved?d.alias:'Your group')+'</div><p class="small muted">'+e(approved?d.members+' approved '+(d.members===1?'member':'members')+' · '+(d.admin?'Administrator':'Member'):'Private dashboard remains separate')+'</p></div>'+button('Refresh','group-refresh')+'</div>';
+ const nav='<nav class="group-tabs" aria-label="Group pages">'+tabs.map(([key,name])=>'<button type="button" data-action="group-tab" data-id="'+key+'" class="'+(tab===key?'selected':'')+'" aria-current="'+(tab===key?'page':'false')+'">'+e(name)+'</button>').join('')+'</nav>';
+ const body=tab==='challenges'?challenges(d,demo):tab==='privacy'?privacy(d,demo):tab==='admin'?manage(d,demo):approved?feed(d):overview(d,demo);
+ return top+nav+'<div class="grid">'+body+'</div>';
+}
+root.GroupDashboard={render,sample,defs};
+})(typeof globalThis!=='undefined'?globalThis:window);
