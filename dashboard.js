@@ -1,6 +1,6 @@
 'use strict';
 (async()=>{
-const M=window.HealthMath,$=id=>document.getElementById(id),demo=new URLSearchParams(location.search).has('demo');
+const M=window.HealthMath,$=id=>document.getElementById(id),demo=document.body.dataset.mode==='demo'||new URLSearchParams(location.search).has('demo');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={today:['Today','Your daily recovery and the session ahead.','◉'],checkin:['Check-in','Record the things your watch cannot.','＋'],training:['Training','Workload, balance and estimated muscle recovery.','▥'],routes:['Routes','Explore recorded GPS traces privately.','⌁'],plan:['Plan','One month at a time. Build consistency.','▦'],sources:['Sources','Connections, privacy and personal settings.','⚙']};
 const defaults={preferred_source:'garmin',sleep_goal_hours:7,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',units:'miles',training_days_per_week:5,training_goal:'Build muscle and improve cardio',max_hr_bpm:null};
@@ -125,7 +125,7 @@ document.addEventListener('click',async e=>{
 for(const ev of ['pointerover','focusin','click'])document.addEventListener(ev,e=>{const p=e.target.closest('[data-reading]');if(p)p.closest('.chart-wrap').querySelector('.chart-tip').textContent=p.dataset.reading;});
 function showAuth(which='signin',message=''){$('auth').hidden=false;$('app').hidden=true;$('signin').hidden=which!=='signin';$('set-password').hidden=which!=='set-password';$('auth-message').textContent=message;}
 async function enter(u){user=u;$('auth').hidden=true;$('app').hidden=false;$('demo-label').hidden=!demo;$('account-label').textContent=demo?'Preview':u?.email||'Member';$('signout').textContent=demo?'Exit demo':'Sign out';render();if(!demo)await load();}
-if(demo){makeDemo();$('signout').addEventListener('click',()=>location.replace(location.pathname));await enter(null);return;}
+if(demo){makeDemo();$('signout').addEventListener('click',()=>location.replace(new URL('./',location.href).href));await enter(null);return;}
 if(!window.supabase||!window.HEALTH_CONFIG?.publishableKey){showAuth('signin','Account setup is not ready.');$('signin').hidden=true;return;}
 const fromInvite=/(?:^|[&#])type=(?:invite|recovery)(?:&|$)/.test(location.hash),issue=/(?:^|[&#])error=/.test(location.hash);
 client=window.supabase.createClient(window.HEALTH_CONFIG.url,window.HEALTH_CONFIG.publishableKey,{auth:{storage:sessionStorage,storageKey:'health-training-auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}});
