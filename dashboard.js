@@ -111,7 +111,7 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('click',async e=>{
  const nav=e.target.closest('[data-nav]');if(nav&&labels[nav.dataset.nav]){screen=nav.dataset.nav;render();window.scrollTo(0,0);return;}
  const btn=e.target.closest('[data-action]');if(btn){const {action,habit,value,day,index}=btn.dataset;
- if(action==='apple-setup'){appleSetup();return;} if(action==='apple-create'){await appleCreate();return;} if(action==='apple-copy'){await appleCopy();return;} if(action==='apple-copy-url'){await copyAppleSetting(window.HEALTH_CONFIG.url+'/functions/v1/apple-health');return;} if(action==='apple-revoke'){await appleRevoke();return;} if(action==='prepare-upload'){uploadSetup();return;}
+ if(action==='apple-setup'){appleSetup();return;} if(action==='apple-create'){await appleCreate();return;} if(action==='apple-copy'){await appleCopy();return;} if(action==='apple-copy-url'){await copyAppleSetting(btn);return;} if(action==='apple-revoke'){await appleRevoke();return;} if(action==='prepare-upload'){uploadSetup();return;}
  if(action==='create-upload'){await createUpload();return;}
  if(action==='copy-upload'){await copyUpload();return;}
  if(action==='revoke-upload'){await revokeUpload();return;}
@@ -156,26 +156,43 @@ async function revokeUpload(){
  if(demo||!user||!confirm('Disconnect your Garmin upload key? Existing health records will stay private and unchanged.'))return;
  const {error}=await client.rpc('revoke_sync_token',{p_source:'garmin'});notify(error?'Could not disconnect. Try again.':'Upload key revoked. Health records retained.');
 }
-async function copyAppleSetting(value){try{await navigator.clipboard.writeText(value);notify('Copied.');}catch{notify('Copy blocked. Try again on your iPhone.');}}
+function appleAddress(){return window.HEALTH_CONFIG.url.replace(/\/+$/,'')+'/functions/v1/apple-health';}
+function appleFeedback(id,message,state){const el=$(id);if(!el)return;el.dataset.state=state;el.textContent=message;el.hidden=false;}
+async function copyAppleText(value){
+ if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(value);return true;}catch{}}
+ // Older browsers may only support copying a selected field inside the active dialog.
+ const field=document.createElement('textarea');const focused=document.activeElement;
+ field.value=value;field.readOnly=true;field.setAttribute('aria-hidden','true');field.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;font-size:16px;';
+ try{$('detail').appendChild(field);field.focus({preventScroll:true});field.select();field.setSelectionRange(0,field.value.length);return document.execCommand('copy')===true;}catch{return false;}
+ finally{field.value='';field.remove();focused?.focus({preventScroll:true});}
+}
+async function copyAppleSetting(btn){
+ if(await copyAppleText(appleAddress())){btn.textContent='✓ Address copied';appleFeedback('apple-url-status','Connection address copied! Paste it into the app’s Webhook URL.','success');}
+ else{btn.textContent='Copy connection address';appleFeedback('apple-url-status','Copy was blocked. Press and hold the address above to select and copy it manually.','error');}
+}
 function appleSetup(){
  if(demo||!user)return;
  $('detail-title').textContent='Connect Apple Health';
- $('detail-body').innerHTML='<p><strong>1. Install the free app.</strong> <a href="https://apps.apple.com/us/app/actually-free-health-data/id6847408042" target="_blank" rel="noreferrer">Actually Free Health Data</a> by Elijah Murray. No subscription or account.</p><p><strong>2. In the app, add a Webhook destination.</strong> Paste the dashboard address.</p><button class="outline-btn" data-action="apple-copy-url">Copy connection address</button><p><strong>3. Connect your account.</strong> Create your private upload key. In the app, add a custom header named <b>x-health-upload-token</b> and paste the key as the value. No other keys or headers are needed.</p><button class="primary" data-action="apple-create">Create Apple upload key</button><p><strong>4. Allow and sync.</strong> Enable Steps, Resting Heart Rate, HRV, Sleep and Workouts; GPS routes are optional. Allow read access when prompted. Save the destination, tap Send test, then sync. Leave automatic syncing on.</p><p class="small muted">Save your time zone in Personal settings first. Dates are grouped using your saved time zone; the app sends UTC times. Select Apple Health as primary if you do not use Garmin. The first sync may take a while. iOS controls background timing and needs your phone unlocked for Health access. Check Sources for your last received data. Never share your upload key. Copy ordinary text afterward to clear the clipboard.</p><p class="small muted">Step and sleep summaries may differ from Apple Health because one recording source is selected to avoid overlap. We will compare your first readings to your Health app.</p>';
+ $('detail-body').innerHTML='<p><strong>1. Install the free app.</strong> <a href="https://apps.apple.com/us/app/actually-free-health-data/id6847408042" target="_blank" rel="noreferrer">Actually Free Health Data</a> by Elijah Murray. No subscription or account.</p><p><strong>2. In the app, add a Webhook destination.</strong> Paste the dashboard address.</p><div class="apple-copy-group"><label for="apple-address">Connection address</label><textarea id="apple-address" rows="3" readonly spellcheck="false"></textarea><button type="button" class="outline-btn" data-action="apple-copy-url">Copy connection address</button><p id="apple-url-status" class="copy-status" role="status" aria-live="polite" hidden></p></div><p><strong>3. Connect your account.</strong> Create your private upload key, then tap Copy. In the app, add a custom header named <b>x-health-upload-token</b> and paste the key as the value. No other keys or headers are needed.</p><div class="apple-copy-group"><button type="button" class="primary" data-action="apple-create">Create Apple upload key</button><p id="apple-key-status" class="copy-status" role="status" aria-live="polite" hidden></p></div><p><strong>4. Allow and sync.</strong> Enable Steps, Resting Heart Rate, HRV, Sleep and Workouts; GPS routes are optional. Allow read access when prompted. Save the destination, tap Send test, then sync. Leave automatic syncing on.</p><p class="small muted">Save your time zone in Personal settings first. Dates are grouped using your saved time zone; the app sends UTC times. Select Apple Health as primary if you do not use Garmin. The first sync may take a while. iOS controls background timing and needs your phone unlocked for Health access. Check Sources for your last received data. Never share your upload key. Copy ordinary text afterward to clear the clipboard.</p><p class="small muted">Step and sleep summaries may differ from Apple Health because one recording source is selected to avoid overlap. We will compare your first readings to your Health app.</p>';
+ $('apple-address').value=appleAddress();
  $('detail').showModal();
 }
 async function appleCreate(){
  if(demo||!user||!confirm('Create a new Apple upload key? This replaces any existing Apple connection key.'))return;
- const btn=$('detail-body').querySelector('[data-action="apple-create"]');btn.disabled=true;
+ const btn=$('detail-body').querySelector('[data-action="apple-create"]');btn.disabled=true;btn.textContent='Creating key…';appleFeedback('apple-key-status','Creating your private key. Please wait.','pending');
  try{
  const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),x=>x.toString(16).padStart(2,'0')).join('');
  const {error}=await client.rpc('register_sync_token',{p_source:'apple',p_hash:hash});if(error)throw Error();
- pendingUploadKey=token;btn.dataset.action='apple-copy';btn.textContent='Copy Apple upload key';btn.disabled=false;
- }catch{btn.disabled=false;notify('Could not create an Apple key. Try again.');}
+ if(!$('detail').open||!btn.isConnected)return;
+ pendingUploadKey=token;btn.dataset.action='apple-copy';btn.textContent='Copy Apple upload key';btn.disabled=false;appleFeedback('apple-key-status','Key created! Tap Copy Apple upload key. It has not been copied yet.','pending');
+ }catch{btn.disabled=false;btn.textContent='Create Apple upload key';appleFeedback('apple-key-status','Could not create an Apple key. Try again.','error');}
 }
 async function appleCopy(){
  if(!pendingUploadKey)return;
- try{await navigator.clipboard.writeText(pendingUploadKey);notify('Copied. Paste as the x-health-upload-token header value in the free iPhone app.');}catch{notify('Copy blocked. Try again on your iPhone.');}
+ const btn=$('detail-body').querySelector('[data-action="apple-copy"]');
+ if(await copyAppleText(pendingUploadKey)){btn.textContent='✓ Key copied (tap to copy again)';appleFeedback('apple-key-status','Apple upload key copied! Paste it as the x-health-upload-token header value in the app.','success');}
+ else{btn.textContent='Copy Apple upload key';appleFeedback('apple-key-status','Copy was blocked. Tap Copy Apple upload key again, or open the dashboard directly in Safari or Chrome. Keep this screen open until copied.','error');}
 }
 async function appleRevoke(){
  if(demo||!user||!confirm('Disconnect Apple Health uploads? Existing readings stay private and unchanged.'))return;
