@@ -73,10 +73,10 @@ function planScreen(){const d=today(),w=merged();if(!month)month=d.slice(0,7);co
  for(let i=1;i<=days;i++){let key=month+'-'+String(i).padStart(2,'0'),p=dayPlan(key,w);if(p.type!=='rest')planned++;if(p.done)done++;cells+='<button class="cal-day '+(p.done?'done ':'')+(key===d?'current ':'')+(p.type==='rest'?'rest':'')+'" data-action="day" data-day="'+key+'" aria-label="'+esc(fmtDay(key)+' '+p.title+(p.done?' complete':''))+'">'+i+(p.type!=='rest'?'<span class="status-dot"></span>':'')+'<span class="cal-label">'+esc(p.done?'✓ Done':p.type==='rest'?'Rest':p.type==='strength'?'Strength':'Cardio')+'</span></button>'}
  return '<div class="grid">'+card('Training calendar','<div class="calendar-head"><button class="small-btn" data-action="month" data-step="-1" aria-label="Previous month">‹</button><strong>'+esc(date.toLocaleDateString([],{timeZone:'UTC',month:'long',year:'numeric'}))+'</strong><button class="small-btn" data-action="month" data-step="1" aria-label="Next month">›</button></div><div class="calendar">'+cells+'</div><div class="divider"></div><div class="row small"><span class="good">'+done+' completed</span><span class="muted">'+(planned-done)+' remaining</span></div>'+bar(planned?done/planned*100:0),'span8',false)+card('Your training plan','<div class="tag">'+esc(profile.training_days_per_week)+' days / week</div><h3>'+esc(profile.training_goal||'General fitness')+'</h3><div class="stack small"><div>Strength: upper, lower and full body sessions.</div><div>Cardio: steady efforts at a comfortable pace.</div><div>Recovery: rest or light movement between sessions.</div></div><p class="small muted">Planned sessions tick off when matching workouts arrive. Tap a day for details or strength entries.</p>','span4',false)+'</div>';
 }
-function sourcesScreen(){const status=s=>{const x=statuses.find(v=>v.source===s),exp=x?.key_expiry,soon=exp&&exp<=M.dayAdd(today(),14);return card(sourceName(s),'<div class="source-head"><div class="source-icon">'+(s==='garmin'?'G':'♥')+'</div><div><div class="source-status">'+esc(x?.status==='reconnect'?'Reconnect required':x?.status==='retry'?'Sync paused; retry later':x?.last_success?'Connected':'Not connected')+'</div><div class="muted">Last successful update: '+esc(when(x?.last_success))+'</div></div></div><div class="divider"></div><div class="row small"><span class="muted">Newest reading</span><span>'+esc(x?.newest_day||'—')+'</span></div>'+(s==='garmin'?'<div class="row small"><span class="muted">Key expiry</span><span class="'+(soon?'warn':'')+'">'+esc(exp||'—')+'</span></div><p class="small muted">Each member uses their own private connection. Sync setup is pending.</p><a class="outline-btn" href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noreferrer">Garmin connection settings ↗</a>':'<p class="small muted">Apple Health needs an authorized iPhone export. Automatic cloud ingestion is not configured yet.</p>'),'span6',false)};
+function sourcesScreen(){const status=s=>{const x=statuses.find(v=>v.source===s),exp=x?.key_expiry,soon=exp&&exp<=M.dayAdd(today(),14);return card(sourceName(s),'<div class="source-head"><div class="source-icon">'+(s==='garmin'?'G':'♥')+'</div><div><div class="source-status">'+esc(x?.status==='reconnect'?'Reconnect required':x?.status==='retry'?'Sync paused; retry later':x?.last_success?'Connected':'Not connected')+'</div><div class="muted">Last successful update: '+esc(when(x?.last_success))+'</div></div></div><div class="divider"></div><div class="row small"><span class="muted">Newest reading</span><span>'+esc(x?.newest_day||'—')+'</span></div>'+(s==='garmin'?'<div class="row small"><span class="muted">Key expiry</span><span class="'+(soon?'warn':'')+'">'+esc(exp||'—')+'</span></div><p class="small muted">Each member uses their own private connection. Use a private GitHub sync worker that you own. The dashboard never receives your Garmin API key.</p><a class="outline-btn" href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noreferrer">Garmin connection settings ↗</a>':'<p class="small muted">Apple Health needs an authorized iPhone export. Automatic cloud ingestion is not configured yet.</p>'),'span6',false)};
  const field=(label,id,val,type='text',extra='')=>'<label>'+esc(label)+input(id,val,type,extra)+'</label>';
  const settings='<form id="profile-form" class="settings-grid">'+field('Display name','pref-name',profile.display_name||'','text','maxlength="60"')+'<label>Primary source<select id="pref-source"><option value="garmin" '+(primary()==='garmin'?'selected':'')+'>Garmin</option><option value="apple" '+(primary()==='apple'?'selected':'')+'>Apple Health</option></select></label>'+field('Sleep goal (hours)','pref-sleep',profile.sleep_goal_hours,'number','min="1" max="16" step=".25" required')+field('Time zone','pref-zone',profile.timezone,'text','required')+'<label>Distance units<select id="pref-units"><option value="miles" '+(profile.units==='miles'?'selected':'')+'>Miles</option><option value="kilometers" '+(profile.units==='kilometers'?'selected':'')+'>Kilometers</option></select></label>'+field('Training days per week','pref-days',profile.training_days_per_week,'number','min="1" max="7" step="1" required')+field('Training goal','pref-goal',profile.training_goal,'text','maxlength="150"')+field('Known maximum heart rate (bpm)','pref-max',digits(profile.max_hr_bpm),'number','min="40" max="250" step="1" placeholder="Not set"')+'<div class="full small muted">Maximum heart rate is required for training load. Enter a known value; the app does not guess it.</div><button class="primary full">Save preferences</button></form>';
- return '<div class="grid">'+status('garmin')+status('apple')+card('Personal settings',settings,'span8',false)+card('Data privacy','<p class="small muted">All readings, habits and routes are private by default. Group sharing is not enabled yet. The website does not collect wearable passwords or API keys.</p>','span4',false)+'</div>';
+ return '<div class="grid">'+status('garmin')+status('apple')+card('Private Garmin sync',demo?'<p class="small muted">In the personal dashboard, members can create and revoke their own upload key.</p>':'<p class="small muted">Create a key for your personal sync worker. This can upload only your own Garmin records. Never share your Garmin key with the group administrator.</p><button class="primary" data-action="prepare-upload">Create upload key</button> <button class="outline-btn" data-action="revoke-upload">Disconnect upload key</button><p class="small"><a href="member-sync.zip" download>Download private sync worker setup</a></p><button class="outline-btn" data-action="doctor">Check connection &amp; backups</button>','span12',false)+card('Personal settings',settings,'span8',false)+card('Data privacy','<p class="small muted">All readings, habits and routes are private by default. Group sharing is not enabled yet. The website does not collect wearable passwords or API keys.</p>','span4',false)+'</div>';
 }
 function render(){
  if($('detail').open)$('detail').close();
@@ -111,6 +111,11 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('click',async e=>{
  const nav=e.target.closest('[data-nav]');if(nav&&labels[nav.dataset.nav]){screen=nav.dataset.nav;render();window.scrollTo(0,0);return;}
  const btn=e.target.closest('[data-action]');if(btn){const {action,habit,value,day,index}=btn.dataset;
+ if(action==='prepare-upload'){uploadSetup();return;}
+ if(action==='create-upload'){await createUpload();return;}
+ if(action==='copy-upload'){await copyUpload();return;}
+ if(action==='revoke-upload'){await revokeUpload();return;}
+ if(action==='doctor'){await doctor();return;}
  if(action==='zoom'){if($('detail').open)$('detail').close();else openCard(btn.closest('.card'));return;}
  if(['save-habit','quick-habit','set-habit'].includes(action)){const def=habits.find(h=>h[0]===habit),i=$('habit-'+habit),v=action==='quick-habit'?(M.finite(habitValue(today(),habit))?habitValue(today(),habit):0)+Number(value):action==='set-habit'?Number(value):i?.value===''?null:Number(i?.value);if(v===null||!M.finite(v)||v<def[3]||v>def[4]){notify('Enter a valid amount.');return;}if(await saveCheckin(today(),habit,v))render();return;}
  if(action==='add-supplement'){const v=$('habit-supplements').value.trim();if(v&&await saveCheckin(today(),'supplements',[...(habitValue(today(),'supplements')||[]),v]))render();return;}
@@ -123,6 +128,42 @@ document.addEventListener('click',async e=>{
  const c=e.target.closest('.card[data-zoom="true"]');if(c&&!e.target.closest('button,input,select,textarea,a,.chart-wrap')){if($('detail').open)$('detail').close();else openCard(c);}
 });
 for(const ev of ['pointerover','focusin','click'])document.addEventListener(ev,e=>{const p=e.target.closest('[data-reading]');if(p)p.closest('.chart-wrap').querySelector('.chart-tip').textContent=p.dataset.reading;});
+
+let pendingUploadKey=null;
+$('detail').addEventListener('close',()=>{pendingUploadKey=null;});
+function uploadSetup(){
+ if(demo||!user)return;
+ $('detail-title').textContent='Create a personal upload key';
+ $('detail-body').innerHTML='<p>This will replace your previous dashboard upload key if you have one. It does not change your Garmin key.</p><p>After creating the key, copy it directly into your own private GitHub repository secret named DASHBOARD_UPLOAD_TOKEN. Do not paste it into chat.</p><button class="primary" data-action="create-upload">Create key</button>';
+ $('detail').showModal();
+}
+async function createUpload(){
+ if(demo||!user)return;
+ try{
+ const btn=$('detail-body').querySelector('button');btn.disabled=true;
+ const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),x=>x.toString(16).padStart(2,'0')).join('');
+ const {error}=await client.rpc('register_sync_token',{p_source:'garmin',p_hash:hash});if(error)throw Error();
+ pendingUploadKey=token;
+ $('detail-body').innerHTML='<p>Your upload key is ready. It is not displayed. Copy it once and paste it in the private GitHub secret. The key is lost when you close this screen.</p><button class="primary" data-action="copy-upload">Copy upload key</button>';
+ }catch{pendingUploadKey=null;$('detail-body').textContent='Could not create a key. Close this screen and try again.';}
+}
+async function copyUpload(){
+ if(!pendingUploadKey)return;
+ try{await navigator.clipboard.writeText(pendingUploadKey);pendingUploadKey=null;$('detail-body').textContent='Copied. Paste into your own private GitHub secret named DASHBOARD_UPLOAD_TOKEN. Close this screen after saving it.';}catch{notify('Clipboard blocked. Please try Copy again.');}
+}
+async function revokeUpload(){
+ if(demo||!user||!confirm('Disconnect your Garmin upload key? Existing health records will stay private and unchanged.'))return;
+ const {error}=await client.rpc('revoke_sync_token',{p_source:'garmin'});notify(error?'Could not disconnect. Try again.':'Upload key revoked. Health records retained.');
+}
+async function doctor(){
+ if(demo||!user)return;
+ $('detail-title').textContent='Connection and backup check';$('detail-body').textContent='Checking…';$('detail').showModal();
+ try{const {data,error}=await client.rpc('member_doctor');if(error)throw Error();const list=data.sources||[], keys=data.connection_keys||[], recent=data.newest_backup&&Date.now()-Date.parse(data.newest_backup)<36*3600000;
+ $('detail-body').innerHTML='<p><strong>Private database:</strong> Reachable</p><p><strong>Garmin:</strong> '+(keys.includes('garmin')?'Upload key registered.':'Create an upload key and connect your private worker.')+'</p><p><strong>Apple Health:</strong> Export connection setup pending.</p>'+list.map(x=>'<p>'+esc(sourceName(x.source))+': '+esc(x.status)+' · Last sync '+esc(when(x.last_success))+(x.key_expiry?' · Key expires '+esc(x.key_expiry):'')+(x.last_success&&Date.now()-Date.parse(x.last_success)>36*3600000?' · Data is stale':'')+'</p>').join('')+'<p><strong>Recovery snapshots:</strong> '+esc(data.backups)+' of 7 · '+(recent?'Recent':'Missing or stale')+'</p><p>Snapshots are inside this cloud project. Independent off-site backups are not set up.</p>';
+ }catch{$('detail-body').textContent='Cannot reach the connection checker. Try again shortly.';}
+}
+
 function showAuth(which='signin',message=''){$('auth').hidden=false;$('app').hidden=true;$('signin').hidden=which!=='signin';$('set-password').hidden=which!=='set-password';$('auth-message').textContent=message;}
 async function enter(u){user=u;$('auth').hidden=true;$('app').hidden=false;$('demo-label').hidden=!demo;$('account-label').textContent=demo?'Preview':u?.email||'Member';$('signout').textContent=demo?'Exit demo':'Sign out';render();if(!demo)await load();}
 if(demo){makeDemo();$('signout').addEventListener('click',()=>location.replace(new URL('./',location.href).href));await enter(null);return;}
