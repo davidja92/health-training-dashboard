@@ -200,10 +200,35 @@ async function appleRevoke(){
 }
 async function doctor(){
  if(demo||!user)return;
- $('detail-title').textContent='Connection and backup check';$('detail-body').textContent='Checking…';$('detail').showModal();
- try{const {data,error}=await client.rpc('member_doctor');if(error)throw Error();const list=data.sources||[], keys=data.connection_keys||[], recent=data.newest_backup&&Date.now()-Date.parse(data.newest_backup)<36*3600000;
- $('detail-body').innerHTML='<p><strong>Private database:</strong> Reachable</p><p><strong>Garmin:</strong> '+(keys.includes('garmin')?'Upload key registered.':'Create an upload key and connect your private worker.')+'</p><p><strong>Apple Health:</strong> '+(keys.includes('apple')?'Upload key registered. Open Actually Free Health Data to check the last successful run.':'Connect Apple Health in Sources.')+'</p>'+list.map(x=>'<p>'+esc(sourceName(x.source))+': '+esc(x.status)+' · Last sync '+esc(when(x.last_success))+(x.key_expiry?' · Key expires '+esc(x.key_expiry):'')+(x.last_success&&Date.now()-Date.parse(x.last_success)>36*3600000?' · Data is stale':'')+'</p>').join('')+'<p><strong>Recovery snapshots:</strong> '+esc(data.backups)+' of 7 · '+(recent?'Recent':'Missing or stale')+'</p><p>Snapshots are inside this cloud project. Independent off-site backups are not set up.</p>';
- }catch{$('detail-body').textContent='Cannot reach the connection checker. Try again shortly.';}
+ $('detail-title').textContent='Doctor: connections and backups';$('detail-body').textContent='Checking…';$('detail').showModal();
+ try{
+ const {data,error}=await client.rpc('member_doctor');if(error)throw Error();
+ if(!$('detail').open)return;
+ const list=data.sources||[],keys=data.connection_keys||[],recent=!!data.newest_backup&&Date.now()-Date.parse(data.newest_backup)<36*3600000;
+ const line=(label,message)=>'<p><strong>'+esc(label)+':</strong> '+esc(message)+'</p>';
+ let out=line('Private database','Reachable.');
+ for(const s of ['apple','garmin']){
+  const x=list.find(v=>v.source===s),registered=keys.includes(s),name=sourceName(s);
+  const fix=s==='apple'?'Open Actually Free Health Data and check the destination, permissions and automatic sync.':'Open your private GitHub worker Actions, run doctor, and reconnect Garmin if needed.';
+  let info=!registered?'Not connected. '+(s==='apple'?'Use Connect Apple Health in Sources.':'Connect your own private Garmin worker.'):!x?.last_success?'Key registered; no successful upload yet. '+fix:x.status==='reconnect'?'Reconnect required. '+fix:x.status==='retry'?'Retry needed. '+fix:Date.now()-Date.parse(x.last_success)>36*3600000?'Data is stale. '+fix:'Recent successful upload.';
+  out+=line(name,info);
+  if(x?.last_success)out+=line('Last successful update',when(x.last_success));
+  if(x?.newest_day)out+=line('Newest reading',x.newest_day);
+  if(s==='garmin'&&registered){
+   out+=line('Garmin key expiry',!x?.key_expiry?'Not recorded; set the actual key expiry in your worker.':x.key_expiry<=today()?'Expired. Reconnect Garmin.':x.key_expiry<=M.dayAdd(today(),14)?'Expires '+x.key_expiry+' — renew within 14 days.':x.key_expiry);
+   out+=line('Garmin schedule','Check the private worker Actions schedule; the dashboard cannot see another member’s private repository.');
+   out+=line('Garmin history',x?.backfill_complete?'Complete.':'Still loading or not verified.');
+  }
+  if(s==='apple'&&registered)out+=line('Apple automatic sync','The iPhone app controls background delivery; verify its last successful export. This website cannot inspect iOS settings.');
+ }
+ out+=line('Daily backup schedule',data.backup_schedule_active===true?'Active.':data.backup_schedule_active===false?'Inactive — ask the administrator to restore the scheduled job.':'Not verified.');
+ out+=line('Latest scheduled run',data.backup_last_run||'No scheduled run recorded yet.');
+ out+=line('Recovery snapshots',(data.backups??0)+' of 7. '+(recent?'Recent.':'Missing or stale — ask the administrator to check backups.'));
+ out+=line('Raw Apple sample backup',data.backup_raw_complete?'Included.':'Missing or not verified — ask the administrator to check backups.');
+ if(data.newest_backup)out+=line('Latest backup',when(data.newest_backup));
+ out+='<p class="small muted">Snapshots are inside this cloud project, not independent off-site backups. Upload keys are not backed up. Keep your health data private.</p>';
+ $('detail-body').innerHTML=out;
+ }catch{if($('detail').open)$('detail-body').textContent='Cannot reach the connection checker. Try again shortly.';}
 }
 
 function showAuth(which='signin',message=''){$('auth').hidden=false;$('app').hidden=true;$('signin').hidden=which!=='signin';$('set-password').hidden=which!=='set-password';$('auth-message').textContent=message;}
