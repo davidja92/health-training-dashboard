@@ -101,14 +101,16 @@ async function groupMutate(action,payload,message){
  catch{if(user?.id===who)notify('Could not confirm the change. Check your settings and try again.');}
  finally{groupBusy=false;buttons.forEach(b=>{if(b.isConnected)b.disabled=false;});if(user?.id===who&&screen==='group'){groupDirty=false;await groupRefresh(true);}}
 }
-async function groupClick(action,id){
+async function groupClick(action,id,trigger){
+ if(action==='group-add-requirement'){const el=document.getElementById('challenge-requirements');if(el&&el.children.length<10){el.insertAdjacentHTML('beforeend',window.GroupDashboard.requirementRow(false));groupDirty=true;}else notify('Maximum 10 requirements.');return;}
+ if(action==='group-remove-requirement'){const el=document.getElementById('challenge-requirements');if(el&&el.children.length>1){const row=trigger?.closest('.challenge-requirement');if(row)row.remove();groupDirty=true;}else notify('Keep at least one requirement.');return;}
  if(action==='group-tab'){groupTab=id;groupDirty=false;if(demo)render();else await groupRefresh(true);return;}
  if(action==='group-refresh'){groupDirty=false;await groupRefresh(true);return;}
  if(demo)return;
  if(action==='group-approve'){if(!confirm('Approve this person for the private group? Only opted-in readings will be visible.'))return;await groupMutate('review',{id,decision:'approved'},'Member approved.');}
  if(action==='group-deny'){if(!confirm('Decline or remove this person’s group access? Their private health records will stay intact.'))return;await groupMutate('review',{id,decision:'denied'},'Group access removed.');}
  if(action==='group-leave'){if(!confirm('Leave the group and remove all group sharing choices? Your private dashboard and personal goals stay intact.'))return;await groupMutate('leave',{},'Left the group.');groupTab='activity';if(screen==='group')render();}
- if(action==='group-challenge-join'){if(!confirm('Join this challenge? Your alias and progress for the enabled metric will be visible to approved members.'))return;await groupMutate('join_challenge',{id},'Challenge joined.');}
+ if(action==='group-challenge-join'){if(!confirm('Join this challenge? Your alias and requirement progress totals will be visible to approved members. Your individual daily custom answers stay private.'))return;await groupMutate('join_challenge',{id},'Challenge joined.');}
  if(action==='group-challenge-leave'){await groupMutate('leave_challenge',{id},'Challenge sharing stopped.');}
  if(action==='group-challenge-archive'){if(!confirm('Archive this challenge? Its health readings will stay intact.'))return;await groupMutate('archive_challenge',{id},'Challenge archived.');}
 }
@@ -117,8 +119,10 @@ async function groupSubmit(form){
  const values=new FormData(form);
  if(form.id==='group-alias-form'){const alias=$('group-alias').value.trim();if(!alias)return;await groupMutate('request',{alias},groupData?.status==='approved'?'Group name saved.':'Membership request sent.');}
  if(form.id==='group-privacy-form'){const metrics=values.getAll('metric');if(!confirm('Save these sharing choices? Only selected daily metrics will be visible to approved members, beginning today.'))return;await groupMutate('privacy',{metrics},'Sharing choices saved.');}
- if(form.id==='group-challenge-form'){const obj=Object.fromEntries(values);obj.title=String(obj.title||'').trim();obj.target=Number(obj.target);if(!obj.title||!Number.isInteger(obj.target)||obj.target<1||obj.start<groupData.today||obj.end<obj.start||Date.parse(obj.end)-Date.parse(obj.start)>90*86400000||(['active_days','strength_days'].includes(obj.metric)&&obj.target>(Date.parse(obj.end)-Date.parse(obj.start))/86400000+1)){notify('Check the goal, target and dates. Choose up to 91 calendar days.');return;}await groupMutate('create_challenge',obj,'Challenge created.');}
+ if(form.id==='group-challenge-form'){const obj=Object.fromEntries(values);const length=(Date.parse(obj.end)-Date.parse(obj.start))/86400000+1;const requirements=[...form.querySelectorAll('.challenge-requirement')].map(row=>({metric:row.querySelector('[name=req-metric]').value,label:row.querySelector('[name=req-label]').value.trim(),target:Number(row.querySelector('[name=req-target]').value)}));if(!String(obj.title||'').trim()||obj.start<groupData.today||!(length>=1&&length<=91)||requirements.some(r=>!Number.isInteger(r.target)||r.target<1||r.target>2000000||(r.metric!=='steps'&&r.target>length)||(r.metric==='manual'&&!r.label))){notify('Check each requirement, target and challenge dates.');return;}await groupMutate('create_multi',{title:obj.title.trim(),scope:obj.scope,start:obj.start,end:obj.end,requirements},'Challenge created.');}
+ if(form.id.startsWith('group-manual-')){const entries=[...form.querySelectorAll('select[name^="item-"]')].map(el=>({requirement:Number(el.name.slice(5)),done:el.value===''?null:el.value==='true'}));await groupMutate('manual_batch',{id:form.dataset.challenge,day:values.get('day'),entries},'Daily check-in saved.');}
 }
+document.addEventListener('change',e=>{const t=e.target;if(t.name==='req-metric'&&t.closest('.challenge-requirement')){const label=t.closest('.challenge-requirement').querySelector('.req-custom');label.hidden=t.value!=='manual';label.querySelector('input').required=t.value==='manual';}if(t.name==='day'&&t.closest('.multi-checkin')){const form=t.closest('.multi-checkin');const entries=JSON.parse(form.dataset.entries||'[]');for(const el of form.querySelectorAll('select[name^="item-"]')){const v=entries.find(x=>x.day===t.value&&x.requirement===Number(el.name.slice(5)))?.done;el.value=v==null?'':String(v);}}});
 document.addEventListener('input',e=>{if(e.target.closest('form[id^="group-"]'))groupDirty=true;if(screen==='checkin')journal.inputEvent(e);});
 document.addEventListener('change',e=>{if(e.target.id==='journal-date'){journal.changeDate(e.target.value,journalCtx());return;}if(e.target.id==='studio-progress-select'){studio.select(e.target.value);render();}});
 setInterval(()=>{if(screen==='group'&&user&&!demo&&!document.hidden&&!groupDirty&&!groupBusy)groupRefresh();},60000);
@@ -151,7 +155,7 @@ document.addEventListener('click',async e=>{
  const sb=e.target.closest('[data-strength]');if(sb){if(sb.dataset.strength==='open'){studioOpen=true;render();return;}if(sb.dataset.strength==='calendar-start'){const r=routines.find(r=>r.id===sb.dataset.id);if(r&&sb.dataset.day<=today()){if(studio.hasDraft()&&!confirm('Replace the current unsaved draft?'))return;$('detail').close();screen='training';studioOpen=true;studio.launch(r,sb.dataset.day);render();window.scrollTo(0,0);}return;}await studio.action(sb,studioCtx());return;}
  const nav=e.target.closest('[data-nav]');if(nav&&labels[nav.dataset.nav]){if(screen==='training'&&studioOpen)studio.capture();screen=nav.dataset.nav;groupDirty=false;if(screen==='group'){groupTab='activity';groupData=null;groupError='';render();await groupRefresh();}else{groupEpoch++;groupData=null;render();}window.scrollTo(0,0);return;}
  const btn=e.target.closest('[data-action]');if(btn){const {action,habit,value,day,index}=btn.dataset;
- if(action.startsWith('group-')){await groupClick(action,btn.dataset.id);return;}
+ if(action.startsWith('group-')){await groupClick(action,btn.dataset.id,btn);return;}
  if(action==='apple-setup'){appleSetup();return;} if(action==='apple-create'){await appleCreate();return;} if(action==='apple-copy'){await appleCopy();return;} if(action==='apple-copy-url'){await copyAppleSetting(btn);return;} if(action==='apple-revoke'){await appleRevoke();return;} if(action==='prepare-upload'){uploadSetup();return;}
  if(action==='create-upload'){await createUpload();return;}
  if(action==='copy-upload'){await copyUpload();return;}
@@ -282,3 +286,4 @@ const {data,error}=await client.auth.getUser();if(!error&&data.user){if(fromInvi
 setInterval(()=>{if(user&&!document.hidden&&!document.getElementById('detail').open)load();},300000);
 document.addEventListener('visibilitychange',()=>{if(user&&!document.hidden&&!document.getElementById('detail').open){load();if(screen==='group'&&!groupDirty)groupRefresh(true);}});
 })().catch(()=>{document.getElementById('auth-message').textContent='Dashboard unavailable. Please reload.';});
+
