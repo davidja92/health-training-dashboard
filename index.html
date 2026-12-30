@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src https://dywgdwqozuuwerlghtht.supabase.co; base-uri 'none'; form-action 'none'; img-src 'self' data:">
-<title>Health &amp; Training</title><link rel="stylesheet" href="dashboard.css?v=11">
+<title>Health &amp; Training</title><link rel="stylesheet" href="dashboard.css?v=12">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script defer src="config.js"></script><script defer src="metrics.js"></script><script defer src="group.js?v=3"></script><script defer src="strength.js?v=1"></script><script defer src="journal.js?v=1"></script><script defer src="dashboard.js?v=11"></script>
+<script defer src="session.js?v=1"></script><script defer src="config.js"></script><script defer src="metrics.js"></script><script defer src="progress.js?v=1"></script><script defer src="group.js?v=4"></script><script defer src="strength.js?v=1"></script><script defer src="journal.js?v=1"></script><script defer src="dashboard.js?v=12"></script>
 </head>
 <body>
 <section id="auth" class="auth-wrap"><div class="auth-card"><div class="mark"><span class="logo-mark">H</span> HEALTH / TRAINING</div><h1>Train with intent.</h1><p class="muted">Your private health and performance dashboard.</p>
-<form id="signin" hidden><label for="email">Email address</label><input id="email" type="email" autocomplete="username" required><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button class="primary">Sign in</button></form>
-<form id="set-password" hidden><p>Finish setting up your account.</p><label for="new-password">New password</label><input id="new-password" type="password" autocomplete="new-password" minlength="8" required><button class="primary">Set password</button></form>
+<form id="signin" hidden><label for="email">Email address</label><input id="email" type="email" autocomplete="username" required><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><label class="remember-device"><input type="checkbox" id="remember-device" checked><span>Keep me signed in on this device<small>Uncheck on shared devices.</small></span></label><button class="primary">Sign in</button></form>
+<form id="set-password" hidden><p>Finish setting up your account.</p><label for="new-password">New password</label><input id="new-password" type="password" autocomplete="new-password" minlength="8" required><label class="remember-device"><input type="checkbox" id="remember-invite" checked><span>Keep me signed in on this device<small>Uncheck on shared devices.</small></span></label><button class="primary">Set password</button></form>
 <p id="auth-message" role="status">Preparing account login…</p><a class="demo-link" href="demo.html">Explore sample dashboard</a></div></section>
 <div id="app" hidden>
 <header class="topbar"><div class="mark"><span class="logo-mark">H</span><span>HEALTH /<br><b>TRAINING</b></span></div><div class="top-actions"><span id="demo-label" class="sample-chip" hidden>Sample data</span><span id="account-label" class="account-label"></span><button id="signout" class="small-btn">Sign out</button></div></header>
