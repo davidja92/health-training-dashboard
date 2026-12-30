@@ -31,7 +31,7 @@ function dedupe(rows,primary='garmin'){
   const t=start(row);
   const match=out.find(x=>x.source!==row.source&&t!==null&&start(x)!==null&&Math.abs(start(x)-t)<=300000&&finite(x.duration_seconds)&&finite(row.duration_seconds)&&Math.abs(x.duration_seconds-row.duration_seconds)<=.2*Math.max(x.duration_seconds,row.duration_seconds));
   if(!match){out.push({...row});continue;}
-  for(const [k,v] of Object.entries(row))if(match[k]==null&&v!=null&&!['source','activity_id','user_id'].includes(k))match[k]=v;
+  for(const [k,v] of Object.entries(row))if(match[k]==null&&v!=null&&!['source','activity_id','user_id'].includes(k))match[k]=v;if(row.raw_summary&&typeof row.raw_summary==='object'){const a=match.raw_summary||{};match.raw_summary={...row.raw_summary,...a};for(const k of ['active_kcal','route','route_points'])if(a[k]==null&&row.raw_summary[k]!=null)match.raw_summary[k]=row.raw_summary[k];}
  }
  return out.sort((a,b)=>(start(b)||0)-(start(a)||0)||b.local_day.localeCompare(a.local_day));
 }
@@ -79,3 +79,4 @@ function classifyPlan(day,trainingDays=5){
 }
 return {finite,clamp,dayAdd,dayKey,series,mean,daily,baseline,dedupe,trimp,loadDays,rolling,readiness,typeOf,muscleEstimate,classifyPlan};
 });
+
